@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agile Task Board</title>
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; background: #f3f6fb; color: #202b3c; }
+  header { background: #263d63; color: white; padding: 24px; }
+  header p { margin-bottom: 0; color: #d5e1f2; }
+  main { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+  form, .column { background: white; padding: 16px; border-radius: 12px; margin-bottom: 16px; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; }
+  input, select, button { font: inherit; padding: 10px; border: 1px solid #ccd5e2; border-radius: 8px; }
+  input { flex: 1; min-width: 150px; }
+  button { background: #315b94; color: white; border: 0; cursor: pointer; }
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .column { min-height: 180px; }
+  .column h2 { font-size: 1rem; }
+  .card { border: 1px solid #e1e7f0; border-radius: 9px; padding: 12px; margin: 10px 0; }
+  .card p { color: #58677e; }
+  @media (max-width: 650px) { .board { grid-template-columns: 1fr; } }
+</style>
+<header>
+  <h1>Agile Task Board</h1>
+  <p>Keep work visible. Adapt as the team learns.</p>
+</header>
+<main>
+  <form id="form">
+    <input id="title" placeholder="Task name" required maxlength="80">
+    <input id="detail" placeholder="Description (optional)" maxlength="180">
+    <select id="priority"><option>Normal</option><option>High</option><option>Low</option></select>
+    <button>Add task</button>
+  </form>
+  <div class="board" id="board"></div>
+</main>
+<script>
+  const statuses = ["To Do", "In Progress", "Done"];
+  const storageKey = "agile-task-board";
+  let tasks = JSON.parse(localStorage.getItem(storageKey) || "[]");
+
+  function save() {
+    localStorage.setItem(storageKey, JSON.stringify(tasks));
+    render();
+  }
+
+  function render() {
+    const board = document.querySelector("#board");
+    board.replaceChildren();
+
+    for (const status of statuses) {
+      const column = document.createElement("section");
+      column.className = "column";
+      const heading = document.createElement("h2");
+      heading.textContent = status;
+      column.append(heading);
+
+      for (const task of tasks.filter(item => item.status === status)) {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const name = document.createElement("strong");
+        name.textContent = `${task.title} · ${task.priority}`;
+        card.append(name);
+
+        if (task.detail) {
+          const description = document.createElement("p");
+          description.textContent = task.detail;
+          card.append(description);
+        }
+
+        const move = document.createElement("select");
+        move.setAttribute("aria-label", `Move ${task.title}`);
+        for (const nextStatus of statuses) {
+          const option = document.createElement("option");
+          option.textContent = nextStatus;
+          option.selected = nextStatus === task.status;
+          move.append(option);
+        }
+        move.onchange = () => {
+          task.status = move.value;
+          save();
+        };
+
+        const remove = document.createElement("button");
+        remove.textContent = "Delete";
+        remove.onclick = () => {
+          tasks = tasks.filter(item => item.id !== task.id);
+          save();
+        };
+
+        card.append(move, " ", remove);
+        column.append(card);
+      }
+
+      board.append(column);
+    }
+  }
+
+  document.querySelector("#form").onsubmit = event => {
+    event.preventDefault();
+    tasks.push({
+      id: Date.now(),
+      title: document.querySelector("#title").value.trim(),
+      detail: document.querySelector("#detail").value.trim(),
+      priority: document.querySelector("#priority").value,
+      status: "To Do"
+    });
+    event.target.reset();
+    save();
+  };
+
+  render();
+</script>
+</html>
